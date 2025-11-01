@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeBin - Firebase Pastebin</title>
+
+    <!-- 1. Tailwind CSS from CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- 2. highlight.js for syntax highlighting (CSS + JS) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <!-- 3. CryptoJS for password protection -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+
+    <!-- 4. Custom styles for the app -->
+    <style>
+        /* Base styles */
+        body {
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+        }
+
+        /* Hide pages by default */
+        .page {
+            display: none;
+        }
+
+        /* Simple CSS loader */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6; /* blue-500 */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Custom toast notification */
+        #notification-toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+        }
+        #notification-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Ensure highlight.js block has the theme background */
+        .hljs {
+            border-radius: 0.5rem; /* 8px */
+            padding: 1.25rem; /* 20px */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200">
+
+    <!-- Header / Navigation -->
+    <nav class="bg-gray-800 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="/#home" class="flex-shrink-0 flex items-center">
+                    <!-- Simple SVG Logo -->
+                    <svg class="h-8 w-8 text-blue-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m6.75 7.5 3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z" />
+                    </svg>
+                    <span class="ml-3 text-2xl font-bold text-white">CodeBin</span>
+                </a>
+                <a href="/#home" class="px-3 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">
+                    + New Paste
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Application Container -->
+    <main id="app" class="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- ======================= -->
+        <!--    Page: Create Paste   -->
+        <!-- ======================= -->
+        <div id="page-home" class="page space-y-6">
+            <h1 class="text-3xl font-bold text-white">Create a New Paste</h1>
+            
+            <!-- Paste Content Textarea -->
+            <div>
+                <label for="paste-content" class="block text-sm font-medium text-gray-300 mb-2">Paste Content</label>
+                <textarea id="paste-content" rows="16" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md text-gray-100 font-mono text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Paste your code or text here..."></textarea>
+            </div>
+
+            <!-- Paste Options -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label for="paste-title" class="block text-sm font-medium text-gray-300 mb-2">Title <span class="text-gray-500">(Optional)</span></label>
+                    <input type="text" id="paste-title" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md text-gray-100 focus:ring-blue-500 focus:border-blue-500" placeholder="My Awesome Snippet">
+                </div>
+                <div>
+                    <label for="paste-syntax" class="block text-sm font-medium text-gray-300 mb-2">Syntax Highlighting</label>
+                    <select id="paste-syntax" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md text-gray-100 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="auto">Auto-Detect</option>
+                        <option value="plaintext">Plain Text</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="python">Python</option>
+                        <option value="html">HTML</option>
+                        <option value="css">CSS</option>
+                        <option value_json>JSON</option>
+                        <option value="bash">Bash/Shell</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                        <option value="sql">SQL</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="paste-password" class="block text-sm font-medium text-gray-300 mb-2">Password <span class="text-gray-500">(Optional)</span></label>
+                    <input type="password" id="paste-password" class="w-full p-3 bg-gray-800 border border-gray-700 rounded-md text-gray-100 focus:ring-blue-500 focus:border-blue-500" placeholder="Encrypt your paste">
+                </div>
+            </div>
+
+            <!-- Create Button & Status -->
+            <div class="flex items-center gap-4">
+                <button id="create-paste-btn" class="px-6 py-3 rounded-md font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-900">
+                    Create Paste
+                </button>
+                <div id="create-status" class="flex items-center gap-2 text-sm text-gray-400" style="display: none;">
+                    <div class="loader" style="width: 20px; height: 20px; border-width: 2px;"></div>
+                    <span>Saving...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================= -->
+        <!--     Page: View Paste    -->
+        <!-- ======================= -->
+        <div id="page-view" class="page space-y-6">
+            
+            <!-- Password Prompt (hidden by default) -->
+            <div id="password-prompt" class="space-y-4 max-w-md mx-auto bg-gray-800 p-6 rounded-lg shadow-lg" style="display: none;">
+                <h2 class="text-2xl font-bold text-white text-center">Protected Paste</h2>
+                <p class="text-center text-gray-300">This paste is password protected. Please enter the password to view it.</p>
+                <div>
+                    <label for="view-password" class="block text-sm font-medium text-gray-300 mb-2">Password</label>
+                    <input type="password" id="view-password" class="w-full p-3 bg-gray-700 border border-gray-600 rounded-md text-gray-100 focus:ring-blue-500 focus:border-blue-500" placeholder="Enter password">
+                </div>
+                <button id="unlock-paste-btn" class="w-full px-5 py-3 rounded-md font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-800">
+                    Unlock
+                </button>
+                <p id="password-error" class="text-red-400 text-sm text-center" style="display: none;">Wrong password. Please try again.</p>
+            </div>
+
+            <!-- Paste Content Display (hidden by default) -->
+            <div id="paste-display" class="space-y-4" style="display: none;">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <h1 id="paste-view-title" class="text-3xl font-bold text-white truncate"></h1>
+                    <button id="copy-paste-btn" class="flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-md font-medium text-sm bg-gray-700 hover:bg-gray-600 text-white focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-gray-900">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.25-7.5-8.25S9 6.79 9 11.25v3.375c0 .621.504 1.125 1.125 1.125h3.375" />
+                        </svg>
+                        <span id="copy-btn-text">Copy</span>
+                    </button>
+                </div>
+
+                <!-- The code block for highlight.js -->
+                <pre><code id="paste-code-block" class="hljs"></code></pre>
+            </div>
+
+        </div>
+
+        <!-- ======================= -->
+        <!--    Page: Loading        -->
+        <!-- ======================= -->
+        <div id="page-loading" class="page text-center p-10">
+            <div class="loader"></div>
+            <p class="text-lg text-gray-400 mt-4">Loading...</p>
+        </div>
+
+        <!-- ======================= -->
+        <!--    Page: Not Found      -->
+        <!-- ======================= -->
+        <div id="page-not-found" class="page text-center p-10 space-y-4">
+            <h2 class="text-4xl font-bold text-white">404 - Not Found</h2>
+            <p class="text-lg text-gray-400">Sorry, we couldn't find the paste you were looking for.</p>
+            <a href="/#home" class="inline-block px-5 py-3 rounded-md font-semibold text-white bg-blue-600 hover:bg-blue-700">
+                Create a New Paste
+            </a>
+        </div>
+
+    </main>
+
+    <!-- Notification Toast -->
+    <div id="notification-toast" class="bg-gray-700 text-white">
+        <!-- Message will be injected here -->
+    </div>
+
+
+    <!-- =================================================================== -->
+    <!-- JAVASCRIPT & FIREBASE LOGIC -->
+    <!-- =================================================================== -->
+    <script type="module">
+        // Import Firebase functions from the SDK
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            getDoc, 
+            addDoc,
+            collection, 
+            serverTimestamp,
+            setLogLevel
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Config ---
+        
+        // Hardcoded Firebase config as provided by user for GitHub Pages
+        const firebaseConfig = {
+            apiKey: "AIzaSyCITwCKmS8mXNqhoVQDFfMHs19qBdm8H0A",
+            authDomain: "pastebin-2a4f3.firebaseapp.com",
+            projectId: "pastebin-2a4f3",
+            storageBucket: "pastebin-2a4f3.firebasestorage.app",
+            messagingSenderId: "1049520291037",
+            appId: "1:1049520291037:web:6ae6350f99929832ef6f34",
+            measurementId: "G-L2GPH25J4L"
+        };
+        
+        // App state variables
+        let app, auth, db;
+        let currentUserId = null;
+        let authReady = false;
+        
+        // --- Firestore Path ---
+        // Using a root collection 'pastes'.
+        // IMPORTANT: You MUST update your Firestore Security Rules for this path.
+        // Go to your Firebase console -> Firestore -> Rules and set them to:
+        // rules_version = '2';
+        // service cloud.firestore {
+        //   match /databases/{database}/documents {
+        //     // Allow anyone to create and read pastes
+        //     match /pastes/{pasteId} {
+        //       allow read: if true;
+        //       allow create: if request.auth != null; // Only allow signed-in (anonymous) users to create
+        //     }
+        //   }
+        // }
+        const pastesCollectionPath = `pastes`;
+        
+        // --- Authentication ---
+        
+        // This function will handle init and anonymous sign-in
+        async function initializeAndAuth() {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                // setLogLevel('Debug'); // Optional: uncomment for debugging
+                console.log("Firebase initialized.");
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        console.log('User is authenticated (anonymously):', user.uid);
+                        currentUserId = user.uid;
+                        if (!authReady) {
+                             authReady = true;
+                             // Run router for the *first time* now that we are auth'd and ready
+                             router();
+                        }
+                    } else {
+                        console.log("No user. Auth state will trigger sign-in.");
+                    }
+                });
+
+                // Trigger sign-in
+                await signInAnonymously(auth);
+                console.log("Anonymous sign-in request successful.");
+
+            } catch (error) {
+                console.error("Firebase init or Auth failed:", error);
+                showToast("Error connecting to services. Please refresh.", "error");
+            }
+        }
+
+
+        // --- DOM Elements ---
+        const pages = document.querySelectorAll('.page');
+        const createPasteBtn = document.getElementById('create-paste-btn');
+        const createStatus = document.getElementById('create-status');
+        
+        // Create Page
+        const pasteContentEl = document.getElementById('paste-content');
+        const pasteTitleEl = document.getElementById('paste-title');
+        const pasteSyntaxEl = document.getElementById('paste-syntax');
+        const pastePasswordEl = document.getElementById('paste-password');
+
+        // View Page
+        const passwordPromptEl = document.getElementById('password-prompt');
+        const viewPasswordEl = document.getElementById('view-password');
+        let unlockPasteBtn = document.getElementById('unlock-paste-btn'); // Use let so it can be replaced
+        const passwordErrorEl = document.getElementById('password-error');
+        const pasteDisplayEl = document.getElementById('paste-display');
+        const pasteViewTitleEl = document.getElementById('paste-view-title');
+        const pasteCodeBlockEl = document.getElementById('paste-code-block');
+        const copyPasteBtn = document.getElementById('copy-paste-btn');
+
+        // Notification
+        const notificationToastEl = document.getElementById('notification-toast');
+        let toastTimeout;
+
+        // --- Utility Functions ---
+
+        function showToast(message, type = 'success') {
+            clearTimeout(toastTimeout);
+            notificationToastEl.textContent = message;
+            
+            // Apply color based on type
+            if (type === 'error') {
+                notificationToastEl.className = 'bg-red-600 text-white show';
+            } else if (type === 'info') {
+                notificationToastEl.className = 'bg-blue-600 text-white show';
+            } else {
+                notificationToastEl.className = 'bg-green-600 text-white show';
+            }
+
+            toastTimeout = setTimeout(() => {
+                notificationToastEl.classList.remove('show');
+            }, 3000);
+        }
+
+        function showPage(pageId) {
+            pages.forEach(page => {
+                page.style.display = (page.id === pageId) ? 'block' : 'none';
+            });
+        }
+
+        // --- Core App Logic: Routing ---
+
+        async function router() {
+            // Wait for auth to be ready before trying to load any data
+            if (!authReady) {
+                console.log("Router: Auth not ready, showing loading.");
+                showPage('page-loading');
+                return;
+            }
+
+            const hash = window.location.hash || '#home';
+            const [hashPath, queryString] = hash.split('?');
+            const params = new URLSearchParams(queryString);
+            const pasteId = params.get('id');
+
+            // Reset view page state
+            passwordPromptEl.style.display = 'none';
+            pasteDisplayEl.style.display = 'none';
+            passwordErrorEl.style.display = 'none';
+            viewPasswordEl.value = '';
+
+            switch (hashPath) {
+                case '#home':
+                    showPage('page-home');
+                    // Reset create form
+                    pasteContentEl.value = '';
+                    pasteTitleEl.value = '';
+                    pasteSyntaxEl.value = 'auto';
+                    pastePasswordEl.value = '';
+                    break;
+                
+                case '#view':
+                    if (!pasteId) {
+                        showPage('page-not-found');
+                        break;
+                    }
+                    showPage('page-loading');
+                    await loadPaste(pasteId);
+                    break;
+
+                default:
+                    showPage('page-home');
+                    break;
+            }
+        }
+
+        // --- Core App Logic: Create/View Pastes ---
+
+        async function handleCreatePaste() {
+            const content = pasteContentEl.value;
+            const title = pasteTitleEl.value || "Untitled Paste";
+            const syntax = pasteSyntaxEl.value;
+            const password = pastePasswordEl.value;
+
+            if (!content) {
+                showToast("Paste content cannot be empty.", "error");
+                return;
+            }
+            
+            createStatus.style.display = 'flex';
+            createPasteBtn.disabled = true;
+
+            try {
+                let dataToSave = {
+                    title: title,
+                    syntax: syntax,
+                    createdAt: serverTimestamp(),
+                    owner: currentUserId, // Store who made it (optional)
+                    hasPassword: false,
+                    content: content // Default: save in plaintext
+                };
+
+                // Encrypt if password is provided
+                if (password) {
+                    dataToSave.content = CryptoJS.AES.encrypt(content, password).toString();
+                    dataToSave.hasPassword = true;
+                }
+
+                // Add to Firestore
+                const docRef = await addDoc(collection(db, pastesCollectionPath), dataToSave);
+                
+                console.log("Paste created with ID:", docRef.id);
+                showToast("Paste created successfully!");
+
+                // Redirect to the new paste
+                window.location.hash = `/#view?id=${docRef.id}`;
+
+            } catch (e) {
+                console.error("Error creating paste:", e);
+                showToast("Failed to create paste. Please try again.", "error");
+            } finally {
+                createStatus.style.display = 'none';
+                createPasteBtn.disabled = false;
+            }
+        }
+
+        async function loadPaste(id) {
+            try {
+                const docRef = doc(db, pastesCollectionPath, id);
+                const docSnap = await getDoc(docRef);
+
+                if (!docSnap.exists()) {
+                    showPage('page-not-found');
+                    return;
+                }
+
+                const paste = docSnap.data();
+
+                if (paste.hasPassword) {
+                    // Show password prompt
+                    passwordPromptEl.style.display = 'block';
+                    showPage('page-view'); // Show the page, but only the prompt
+
+                    // This handler needs to be removed and re-added to avoid duplicates
+                    const unlockHandler = () => {
+                        const enteredPassword = viewPasswordEl.value;
+                        if (!enteredPassword) {
+                            passwordErrorEl.textContent = "Please enter a password.";
+                            passwordErrorEl.style.display = 'block';
+                            return;
+                        }
+
+                        try {
+                            const decrypted = CryptoJS.AES.decrypt(paste.content, enteredPassword).toString(CryptoJS.enc.Utf8);
+                            
+                            if (!decrypted) {
+                                // This happens on wrong password
+                                throw new Error("Decryption failed (empty result)");
+                            }
+                            
+                            // Success!
+                            passwordPromptEl.style.display = 'none';
+                            pasteDisplayEl.style.display = 'block';
+                            renderPasteContent(paste.title, decrypted, paste.syntax);
+
+                        } catch (e) {
+                            console.warn("Decryption failed:", e);
+                            passwordErrorEl.textContent = "Wrong password. Please try again.";
+                            passwordErrorEl.style.display = 'block';
+                        }
+                    };
+                    
+                    // Replace any existing listener with a new one
+                    const newUnlockBtn = unlockPasteBtn.cloneNode(true);
+                    unlockPasteBtn.parentNode.replaceChild(newUnlockBtn, unlockPasteBtn);
+                    newUnlockBtn.addEventListener('click', unlockHandler);
+                    // Update global ref
+                    unlockPasteBtn = newUnlockBtn;
+
+
+                } else {
+                    // No password, just show the content
+                    pasteDisplayEl.style.display = 'block';
+                    showPage('page-view');
+                    renderPasteContent(paste.title, paste.content, paste.syntax);
+                }
+
+            } catch (e) {
+                console.error("Error loading paste:", e);
+                showToast("Failed to load paste.", "error");
+                showPage('page-not-found');
+            }
+        }
+
+        function renderPasteContent(title, content, syntax) {
+            pasteViewTitleEl.textContent = title;
+            pasteCodeBlockEl.textContent = content; // Set raw text
+            
+            // Set language class for highlight.js
+            if (syntax === 'auto' || !syntax) {
+                pasteCodeBflock.className = 'hljs';
+            } else {
+                pasteCodeBlockEl.className = `hljs language-${syntax}`;
+            }
+
+            // Tell highlight.js to process the element
+            hljs.highlightElement(pasteCodeBlockEl);
+            
+            // --- Copy Button Logic ---
+            // Store raw content for copying
+            copyPasteBtn.dataset.rawContent = content;
+        }
+
+        function handleCopyPaste() {
+            const contentToCopy = copyPasteBtn.dataset.rawContent;
+            if (!contentToCopy) return;
+
+            // Use a temporary textarea to copy
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = contentToCopy;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            
+            try {
+                // Use execCommand as a fallback for iframe environments
+                document.execCommand('copy');
+                const copyBtnText = document.getElementById('copy-btn-text');
+                copyBtnText.textContent = 'Copied!';
+                showToast('Copied to clipboard!');
+
+                setTimeout(() => {
+                    copyBtnText.textContent = 'Copy';
+                }, 2000);
+            } catch (err) {
+                console.error('Failed to copy text: ', err);
+                showToast('Failed to copy.', 'error');
+            }
+            
+            document.body.removeChild(tempTextArea);
+        }
+
+        // --- Event Listeners ---
+        window.addEventListener('hashchange', router);
+        window.addEventListener('load', () => {
+            // Start the Firebase init and auth process on load
+            initializeAndAuth();
+        });
+
+        createPasteBtn.addEventListener('click', handleCreatePaste);
+        copyPasteBtn.addEventListener('click', handleCopyPaste);
+
+    </script>
+</body>
+</html>
+
+
